@@ -6,7 +6,8 @@ dist/
 wheels/
 *.egg-info
 
-.env 
 
 # Virtual environments
 .venv
+config.bat
+node_modules
