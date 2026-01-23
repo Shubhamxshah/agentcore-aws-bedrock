@@ -60,9 +60,109 @@ def search_faq(query: str) -> str:
     
     return f"Found {len(results)} relevant FAQ entries:\n\n{context}"
 
+@tool 
+def search_detailed_faq(query: str, num_results: int = 5) -> str: 
+    """Search the FAQ knowledge base with more results for complex queries. 
+    Use this when the initial search doesn't provide enough information. 
+    
+    Args:
+        query: The search query
+        num_results: Number of results to retrieve (default: 5)
+        
+    Returns: 
+    
+    More comprehensive FAQ entries
+    """
+    results = store.similarity_search(query, k = num_results)
+    
+    if not results: 
+        return "No relevant FAQ entries found."
+    
+    context = "\n\n---\n\n".join([
+        f"FAQ Entry {i+1}:\n{doc.page_content}"
+        for i, doc in enumerate(results)
+    ])
+    
+    return f"Found {len(results)} relevant FAQ entries: \n\n{context}"
 
- 
+@tool 
+def search_detailed_faq(query: str, num_results: int = 5) -> str: 
+    """Search the FAQ knowledge base with more results for complex queries. 
+    use this when the initial search doesn't provide enough information.
+    
+    Args: 
+        query: The search query
+        num_results: Number of results to retrieve (default: 5)
+        
+    Returns: 
+        More comprehensive FAQ entries
+    """
+    
+    results = store.similarity_search(query, k=num_results)
+    
+    if not results: 
+        return "No relevant FAQ entries found."
+    
+    context = "\n\n---\n\n".join([
+        f"FAQ Entry {i+1}:\n{doc.page_content}"
+        for i, doc in enumerate(results)
+    ])
+    
+    return f"found {len(results)} detailed FAQ entries:\n\n{context}"
+
+@tool 
+def reformulate_query(original_query: str, focus_aspect: str) -> str: 
+    """Reformulate the query to focus on a specific aspect. 
+    Use this when you need to search for a different angle of the question. 
+    
+    Args: 
+        original_query: The original user question 
+        focus_aspect: The specific aspect to focus on (e.g. "pricing", "activation", "troubleshooting")
+        
+    Returns: 
+        A reformulated query focused on the specified aspect
+    """
+    reformulated = f"{focus_aspect} related to {original_query}"
+    results=store.similarity_search(reformulated, k=3)
+    
+    if not results: 
+        return f"No results found for aspect: {focus_aspect}"
+    
+    context = "\n\n---\n\n".join([
+        f"Entry {i+1}:\n{doc.page_content}"
+        for i, doc in enumerate(results)    
+    ])
+    
+    return f"Results for '{focus_aspect}' aspect:\n\n{context}"
+    
+tools = [search_faq, search_detailed_faq, reformulate_query]
+
+model = ChatGroq(
+    model = "openai/gpt-oss-20b", 
+    temperature = 0, 
+    api_key=os.getenv("GROQ_API_KEY")
+)
+
+system_prompt = """ You are helpful FAQ assistant with access to a knowledge base.
+
+Your goal is to answer user questions accurately using the available tools.
+
+Guidelines: 
+1. Start by using the search_faq tool to find relevant information
+2. If the initial search doesn't provide enough info, use search_detailed_faq for more results
+3. If the query is complex, use reformulate_query to search different aspects 
+4. Synthesize information from multiple tool calls if needed
+5. Always provide a clear, concise answer based on the retrieved information
+6. If you cannot find relevant information, clearly state that
+
+Think step-by-step and use tools strategically to provide the best answer."""
+
+agent = create_agent(
+    model=model, 
+    tools=tools,
+    system_prompt=system_prompt
+)
+    
 if __name__ == "__main__":
-    # result = agent.invoke({"messages": [("human", "Explain roaming activation.")]})
-    # print(result['messages'][-1].content)
-    print(docs[0].page_content)
+    result = agent.invoke({"messages": [("human", "Explain roaming activation.")]})
+    print(result['messages'][-1].content)
